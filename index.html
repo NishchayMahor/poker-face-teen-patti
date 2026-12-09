@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; media-src blob:;">
+  <title>Poker Face: Teen Patti</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="lights" aria-hidden="true"></div>
+
+  <!-- Start: consent -->
+  <section id="screen-consent" class="screen">
+    <div class="consent">
+      <p class="hindi" lang="hi">तीन पत्ती</p>
+      <h1>Poker Face</h1>
+      <p class="lede">A Teen Patti table where Bittu Mama and Dolly Aunty don't just play their cards. They watch you. Your pulse, your blinks, your breathing and your face when you bet. Keep calm and you win.</p>
+
+      <div class="consent-box">
+        <h2>Before you sit down</h2>
+        <ul>
+          <li>The game uses your camera while you play, through the Presage SmartSpectra SDK. Frames are processed on this computer.</li>
+          <li>Nothing is recorded or saved. No video, no images, no vitals. When you close the window, the session is gone.</li>
+          <li>SmartSpectra telemetry is switched off in this app. The SDK still contacts Presage to check the API key.</li>
+          <li>The numbers are for the game only. This is not a health tool and not a lie detector.</li>
+          <li>You can stop the camera at any time with the Leave table button.</li>
+        </ul>
+      </div>
+
+      <div class="consent-actions">
+        <button id="btn-live" class="btn btn-primary">Turn on camera and play</button>
+        <button id="btn-mock" class="btn btn-quiet">Play with fake signals (no camera)</button>
+      </div>
+      <p id="key-note" class="note" hidden>No SmartSpectra API key found. Add <code>SMARTSPECTRA_API_KEY</code> to a <code>.env</code> file (see README) to use your camera, or try the fake signals.</p>
+    </div>
+  </section>
+
+  <!-- Calibration -->
+  <section id="screen-calibrate" class="screen" hidden>
+    <div class="calibrate">
+      <h1>Settle in</h1>
+      <p class="lede">Sit back, face the camera, sip your chai. The table is learning what your calm looks like.</p>
+      <div class="cal-wrap"><div class="cal-ring"></div><span id="cal-count">20</span></div>
+      <p id="cal-status" class="note">Waiting for your face…</p>
+    </div>
+  </section>
+
+  <!-- Table -->
+  <section id="screen-table" class="screen" hidden>
+    <main class="table-layout">
+      <div class="table-area">
+        <div class="opponents">
+          <article class="seat" id="seat-bittu" data-id="bittu">
+            <div class="portrait" id="face-bittu"></div>
+            <div class="seat-info">
+              <h3>Bittu Mama</h3>
+              <p class="chips" data-chips>₹1000</p>
+              <p class="last-move" data-move></p>
+            </div>
+            <div class="hand small" data-hand></div>
+            <p class="bubble" data-bubble hidden></p>
+            <p class="thought" data-thought hidden></p>
+          </article>
+          <article class="seat" id="seat-dolly" data-id="dolly">
+            <div class="portrait" id="face-dolly"></div>
+            <div class="seat-info">
+              <h3>Dolly Aunty</h3>
+              <p class="chips" data-chips>₹1000</p>
+              <p class="last-move" data-move></p>
+            </div>
+            <div class="hand small" data-hand></div>
+            <p class="bubble" data-bubble hidden></p>
+            <p class="thought" data-thought hidden></p>
+          </article>
+        </div>
+
+        <div class="durrie">
+          <div class="pot">
+            <span class="pot-label">Pot</span>
+            <span id="pot" class="pot-value">₹0</span>
+            <span id="stake" class="stake">Chaal ₹10</span>
+          </div>
+          <p id="banner" class="banner" aria-live="polite"></p>
+        </div>
+
+        <div class="you" id="seat-you">
+          <div class="hand" id="your-hand"></div>
+          <div class="you-info">
+            <p class="chips" id="your-chips">₹1000</p>
+            <p id="your-hand-name" class="hand-name"></p>
+          </div>
+          <div class="actions" id="actions"></div>
+        </div>
+      </div>
+
+      <aside class="mirror-panel">
+        <h2>What they see</h2>
+        <div class="mirror" id="mirror">
+          <video id="preview" autoplay playsinline muted></video>
+          <div class="mirror-mock" id="mirror-mock" hidden>Fake signals<br><small>Hold N to act nervous</small></div>
+          <div class="reading-ring" id="reading-ring" hidden><span id="reading-count"></span></div>
+        </div>
+        <p id="signal-status" class="note">Starting…</p>
+
+        <div class="tell-meter">
+          <div class="meter-head"><span>Your tell meter</span><span id="meter-value">calm</span></div>
+          <div class="meter"><div class="meter-fill" id="meter-fill"></div></div>
+          <canvas id="pulse-line" width="300" height="56" aria-label="Pulse trace"></canvas>
+        </div>
+
+        <dl class="readouts">
+          <div><dt>Pulse</dt><dd><span id="r-pulse">–</span><small> bpm</small></dd></div>
+          <div><dt>Breathing</dt><dd><span id="r-breath">–</span><small> /min</small></dd></div>
+          <div><dt>Blinks</dt><dd><span id="r-blink">–</span><small> /5s</small></dd></div>
+          <div><dt>Face</dt><dd><span id="r-face">–</span></dd></div>
+        </dl>
+
+        <div class="notebook" id="notebook">
+          <h3>The table's notebook</h3>
+          <p id="notebook-text">They haven't seen your cards yet. For now they assume a jumpy raise is a bluff.</p>
+        </div>
+
+        <button id="btn-leave" class="btn btn-quiet btn-small">Leave table (stops camera)</button>
+      </aside>
+    </main>
+
+    <div class="result" id="result" hidden>
+      <div class="result-card">
+        <h2 id="result-title"></h2>
+        <div id="result-hands" class="result-hands"></div>
+        <div id="result-replay" class="replay"></div>
+        <button id="btn-next" class="btn btn-primary">Deal next hand</button>
+      </div>
+    </div>
+  </section>
+
+  <script src="./dist/renderer.bundle.js"></script>
+</body>
+</html>
