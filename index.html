@@ -60,7 +60,7 @@
             </div>
             <div class="hand small" data-hand></div>
             <p class="bubble" data-bubble hidden></p>
-            <p class="thought" data-thought hidden></p>
+            <p class="thought empty" data-thought aria-live="polite"></p>
           </article>
           <article class="seat" id="seat-dolly" data-id="dolly">
             <div class="portrait" id="face-dolly"></div>
@@ -71,7 +71,7 @@
             </div>
             <div class="hand small" data-hand></div>
             <p class="bubble" data-bubble hidden></p>
-            <p class="thought" data-thought hidden></p>
+            <p class="thought empty" data-thought aria-live="polite"></p>
           </article>
         </div>
 
@@ -95,7 +95,7 @@
       </div>
 
       <aside class="mirror-panel">
-        <h2>What they see</h2>
+        <div class="panel-head"><h2>What they see</h2><button id="btn-leave" class="btn btn-quiet btn-small" title="Stops the camera and goes back to the start">Leave table</button></div>
         <div class="mirror" id="mirror">
           <video id="preview" autoplay playsinline muted></video>
           <div class="mirror-mock" id="mirror-mock" hidden>Fake signals<br><small>Hold N to act nervous</small></div>
@@ -104,24 +104,26 @@
         <p id="signal-status" class="note">Starting…</p>
 
         <div class="tell-meter">
-          <div class="meter-head"><span>Your tell meter</span><span id="meter-value">calm</span></div>
+          <div class="meter-head"><span>Your tell meter</span><span id="meter-value">learning your calm</span></div>
+          <p id="meter-why" class="meter-why"></p>
           <div class="meter"><div class="meter-fill" id="meter-fill"></div></div>
-          <canvas id="pulse-line" width="300" height="56" aria-label="Pulse trace"></canvas>
+          <canvas id="pulse-line" width="300" height="40" aria-label="Pulse trace"></canvas>
         </div>
 
         <dl class="readouts">
-          <div><dt>Pulse</dt><dd><span id="r-pulse">–</span><small> bpm</small></dd></div>
-          <div><dt>Breathing</dt><dd><span id="r-breath">–</span><small> /min</small></dd></div>
-          <div><dt>Blinks</dt><dd><span id="r-blink">–</span><small> /5s</small></dd></div>
-          <div><dt>Face</dt><dd><span id="r-face">–</span></dd></div>
+          <div id="ro-pulse"><dt>Pulse</dt><dd><span id="r-pulse">–</span><small> bpm</small></dd><p class="delta" id="d-pulse"></p></div>
+          <div id="ro-breathing"><dt>Breathing</dt><dd><span id="r-breath">–</span><small> /min</small></dd><p class="delta" id="d-breathing"></p></div>
+          <div id="ro-blink"><dt>Blinks</dt><dd><span id="r-blink">–</span><small> in 5 s</small></dd><p class="delta" id="d-blink"></p></div>
+          <div id="ro-expr"><dt>Face</dt><dd><span id="r-face">–</span></dd><p class="delta" id="d-expr"></p></div>
         </dl>
+        <p class="note meter-note">Last 4 seconds vs your own calm. Pink = pushing the meter up.</p>
 
         <div class="notebook" id="notebook">
           <h3>The table's notebook</h3>
-          <p id="notebook-text">They haven't seen your cards yet. For now they assume a jumpy raise is a bluff.</p>
+          <p id="notebook-headline" class="nb-headline">Nothing written yet.</p>
+          <p id="notebook-text">They only learn when your cards are shown. Until then they assume a jumpy raise is a bluff.</p>
         </div>
 
-        <button id="btn-leave" class="btn btn-quiet btn-small">Leave table (stops camera)</button>
       </aside>
     </main>
 

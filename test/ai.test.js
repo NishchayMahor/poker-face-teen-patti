@@ -34,3 +34,22 @@ test('broke AI packs', () => {
   const d = decide(PERSONAS.dolly, base({ myStrength: 0.99, me: { chips: 5 }, humanRead: null }));
   assert.equal(d.move, 'pack');
 });
+
+const { notebookText } = require('../src/ai');
+test('notebook stays quiet until there are enough bets', () => {
+  const m = new TellModel();
+  m.learn(0.8, 0.9); m.learn(0.1, 0.9);
+  const nb = notebookText(m.summary());
+  assert.equal(nb.headline, 'Too early to tell.');
+  assert.match(nb.detail, /1 jumpy bet \(1 strong\), 1 calm \(1 strong\)/);
+});
+test('notebook says no pattern when the gap is small', () => {
+  const m = new TellModel();
+  for (let i = 0; i < 3; i++) { m.learn(0.8, i < 2 ? 0.9 : 0.2); m.learn(0.1, i < 2 ? 0.9 : 0.2); }
+  assert.match(notebookText(m.summary()).headline, /No clear pattern/);
+});
+test('notebook names a real pattern', () => {
+  const m = new TellModel();
+  for (let i = 0; i < 4; i++) { m.learn(0.8, 0.9); m.learn(0.1, 0.2); }
+  assert.match(notebookText(m.summary()).headline, /jumpy means you have it/);
+});

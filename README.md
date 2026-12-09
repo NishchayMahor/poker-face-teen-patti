@@ -63,7 +63,7 @@ camera -> SmartSpectra SDK (renderer captures, main process runs the on-device r
 - Frames are processed on this computer by the SmartSpectra runtime. The app does not record, save or upload video, images or vitals. All readings live in memory and disappear when you close the window.
 - SmartSpectra telemetry is disabled in code. The SDK still contacts Presage's servers to validate the API key.
 - No accounts, no analytics, no AI services.
-- **Leave table** stops the camera at any time.
+- **Leave table** (top of the side panel) stops the camera at any time.
 - This is a game. The numbers are not medical measurements, and the game does not detect lies. It only reacts to changes from your own baseline.
 
 ## Credits

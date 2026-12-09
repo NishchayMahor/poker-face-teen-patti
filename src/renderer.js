@@ -4,7 +4,7 @@
 
 const { TellReader } = require('./tells');
 const { Game } = require('./game');
-const { describeEvidence } = require('./ai');
+const { describeEvidence, notebookText } = require('./ai');
 const cards = require('./cards');
 const faces = require('./faces');
 const { createMockSource } = require('./signals/mock');
@@ -25,7 +25,6 @@ const log = (...a) => console.log('[teen-patti]', ...a);
 const tells = new TellReader({ windowMs: WINDOW_MS });
 let source = null;
 let game = null;
-let lastFace = '–';
 
 // ---------- consent ----------
 $('face-bittu').innerHTML = faces.bittu;
@@ -44,15 +43,20 @@ $('btn-leave').addEventListener('click', async () => {
 // ---------- signals ----------
 function onSample(s) {
   tells.push(s);
-  if (s.expr) {
-    const top = Object.entries(s.expr).sort((a, b) => b[1] - a[1])[0];
-    if (top) lastFace = top[0];
-  }
+}
+
+// Show the strongest non-neutral expression when it is clearly there,
+// so the Face box never says "neutral" while the meter blames your face.
+function faceLabel(expr) {
+  if (!expr) return '–';
+  const top = Object.entries(expr).filter(([k]) => k !== 'neutral').sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= 0.25) return `${top[0]} ${Math.round(top[1] * 100)}%`;
+  return 'neutral';
 }
 
 function onStatus(st) {
   if (st.kind === 'validation') {
-    $('signal-status').textContent = st.ok ? 'Reading you clearly.' : `Camera hint: ${st.hint || st.name}`;
+    $('signal-status').textContent = st.ok ? 'Camera: face in view, light is fine.' : `Camera hint: ${st.hint || st.name}`;
     $('cal-status').textContent = st.ok ? 'Got you. Stay relaxed.' : `Camera hint: ${st.hint || st.name}`;
   } else if (st.kind === 'processing') {
     log('processing', st.name);
@@ -111,20 +115,37 @@ async function calibrate(seconds) {
 function startReadouts() {
   const ctx = $('pulse-line').getContext('2d');
   setInterval(() => {
-    const recent = tells.samples.slice(-1)[0] || {};
-    const lastWith = (k) => { for (let i = tells.samples.length - 1; i >= 0; i--) if (typeof tells.samples[i][k] === 'number') return tells.samples[i][k]; return null; };
+    const now = tells.now();
+    const lastWith = (k) => { for (let i = tells.samples.length - 1; i >= 0; i--) if (tells.samples[i][k] != null) return tells.samples[i][k]; return null; };
     const p = lastWith('pulse');
     const b = lastWith('breathing');
+    const expr = lastWith('expr');
     $('r-pulse').textContent = p ? p.toFixed(0) : '–';
     $('r-breath').textContent = b ? b.toFixed(0) : '–';
-    const now = tells.now();
-    $('r-blink').textContent = recent.t ? tells.blinkTimes.filter((t) => t > now - 5000).length : '–';
-    $('r-face').textContent = lastFace;
+    $('r-blink').textContent = tells.samples.length ? tells.blinkTimes.filter((t) => t > now - 5000).length : '–';
+    $('r-face').textContent = faceLabel(expr);
 
+    // One story: the meter, the label and the highlighted boxes all come
+    // from the same measurement (last 4 s vs. your calm baseline).
     const live = tells.live();
-    const pct = Math.round((live.confidence > 0.1 ? live.score : 0) * 100);
+    const ready = live.confidence > 0.1;
+    const pct = Math.round((ready ? live.score : 0) * 100);
+    const d = live.deltas;
+    const sign = (v, digits = 0) => { const r = Number(v.toFixed(digits)) || 0; return `${r > 0 ? '+' : r < 0 ? '' : '±'}${r.toFixed(digits)}`; };
+    $('d-pulse').textContent = d.pulse != null ? `peak ${sign(d.pulse)} vs calm` : '';
+    $('d-breathing').textContent = d.breathing != null ? `${sign(d.breathing)} vs calm` : '';
+    $('d-blink').textContent = d.blink != null ? `${sign(d.blink, 1)} vs calm` : '';
+    $('d-expr').textContent = d.expr != null ? (d.expr >= 0.1 ? 'off your calm face' : 'same as calm') : '';
+    const names = { pulse: 'pulse', blink: 'blinks', breathing: 'breathing', expr: 'face' };
+    // Drivers are only named when the meter itself is above calm, so the
+    // label, the pink boxes and the meter can never disagree.
+    const drivers = Object.entries(live.parts).filter(([, v]) => ready && pct >= 25 && v >= 0.3).sort((a, c) => c[1] - a[1]).map(([k]) => k);
+    for (const k of Object.keys(names)) $(`ro-${k}`).classList.toggle('hot', drivers.includes(k));
     $('meter-fill').style.width = `${pct}%`;
-    $('meter-value').textContent = live.confidence < 0.1 ? 'learning your calm' : pct < 25 ? 'calm' : pct < 55 ? 'twitchy' : 'giving it away';
+    $('meter-value').textContent = !ready ? 'learning your calm' : pct < 25 ? 'calm' : pct < 55 ? 'twitchy' : 'giving it away';
+    $('meter-why').textContent = !ready ? '' : drivers.length
+      ? `Pushed up by ${listJoin(drivers.map((k) => names[k]))}.`
+      : pct < 25 ? 'Nothing stands out from your calm.' : 'Small rises across several signals.';
 
     // Pulse trace, last 30 s
     const pts = tells.samples.filter((s) => typeof s.pulse === 'number' && s.t > now - 30000);
@@ -180,12 +201,12 @@ function render(state) {
     seat.querySelector('[data-move]').textContent = p.lastMove ? moveLabel(p.lastMove) : '';
     seat.classList.toggle('out', !p.active);
   }
-  const notebook = state.model;
-  $('notebook-text').textContent = notebook.samples === 0
-    ? 'They haven\'t seen your cards at a showdown yet. For now they assume a jumpy raise is a bluff.'
-    : `After ${notebook.samples} revealed bet${notebook.samples > 1 ? 's' : ''}: when you look jumpy, they think you're strong ${Math.round(notebook.bigTellMeansStrong * 100)}% of the time. When you're calm, ${Math.round(notebook.calmMeansStrong * 100)}%.`;
+  const nb = notebookText(state.model);
+  $('notebook-headline').textContent = nb.headline;
+  $('notebook-text').textContent = nb.detail;
 }
 
+const listJoin = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const moveLabel = (m) => ({ pack: 'Packed', chaal: 'Chaal', raise: 'Raised', show: 'Asked for a show' }[m] || m);
 
 function say(who, text, ms = 3200) {
@@ -199,9 +220,9 @@ function say(who, text, ms = 3200) {
 function think(who, thought) {
   const el = $(`seat-${who}`).querySelector('[data-thought]');
   el.textContent = `Noticed ${thought.evidence}. Thinks you're ${thought.reading}.`;
-  el.hidden = false;
+  el.classList.remove('empty');
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.hidden = true; }, 6000);
+  el._t = setTimeout(() => { el.classList.add('empty'); }, 6000);
   say(who, thought.line, 3000);
 }
 

@@ -70,10 +70,15 @@ class TellModel {
     this.history.push({ tellScore, humanStrength });
   }
   summary() {
+    const jumpy = this.history.filter((h) => h.tellScore >= 0.45);
+    const calm = this.history.filter((h) => h.tellScore < 0.45);
+    const strong = (xs) => xs.filter((h) => h.humanStrength >= 0.6).length;
     return {
       bigTellMeansStrong: this.pStrong(1),
       calmMeansStrong: this.pStrong(0),
       samples: this.history.length,
+      jumpy: { bets: jumpy.length, strong: strong(jumpy) },
+      calm: { bets: calm.length, strong: strong(calm) },
     };
   }
 }
@@ -131,4 +136,29 @@ function describeEvidence(read) {
   return bits.length ? bits.join(', ') : 'nothing much';
 }
 
-module.exports = { PERSONAS, TellModel, decide, describeEvidence, pick };
+// Plain-language notebook text. Only claims a pattern when there are at
+// least MIN_BETS revealed bets on each side and the gap is big enough to see.
+const MIN_BETS = 3;
+const MIN_GAP = 0.25;
+function notebookText(sum) {
+  const { jumpy, calm } = sum;
+  if (sum.samples === 0) {
+    return { headline: 'Nothing written yet.', detail: 'They only learn when your cards are shown. Until then they assume a jumpy raise is a bluff.' };
+  }
+  const counts = `Seen at showdowns: ${jumpy.bets} jumpy bet${jumpy.bets === 1 ? '' : 's'} (${jumpy.strong} strong), ${calm.bets} calm (${calm.strong} strong).`;
+  if (jumpy.bets < MIN_BETS || calm.bets < MIN_BETS) {
+    const need = Math.max(0, MIN_BETS - jumpy.bets) + Math.max(0, MIN_BETS - calm.bets);
+    return { headline: 'Too early to tell.', detail: `${counts} Needs ${need} more to trust a pattern.` };
+  }
+  const rj = jumpy.strong / jumpy.bets;
+  const rc = calm.strong / calm.bets;
+  if (Math.abs(rj - rc) < MIN_GAP) {
+    return { headline: 'No clear pattern. Your tells are not giving you away.', detail: counts };
+  }
+  return {
+    headline: rj > rc ? 'They have you: jumpy means you have it.' : 'They have you: jumpy means you are bluffing.',
+    detail: `${counts} Strong ${Math.round(rj * 100)}% when jumpy vs ${Math.round(rc * 100)}% when calm.`,
+  };
+}
+
+module.exports = { PERSONAS, TellModel, decide, describeEvidence, pick, notebookText, MIN_BETS };
