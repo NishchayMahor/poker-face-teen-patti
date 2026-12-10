@@ -58,7 +58,7 @@ One honest thing I learned: pulse rate is a smoothed estimate, so it moves over 
 - **Consent.** The camera stays off until you click "Turn on camera and play" on the start screen. That screen says what the camera is used for, that nothing is saved, and that this is not a health tool or a lie detector. There's also a "Play with fake signals" option that never touches the camera.
 - **Processing and storage.** Frames are processed on your computer by the SmartSpectra runtime. The app doesn't record, save or upload video, images or vitals. Readings live in memory for the session and are gone when you close the window. There are no accounts.
 - **Sharing.** Nothing is shared with anyone. No analytics and no AI services.
-- **SDK telemetry.** Turned off in code (`enableTelemetry: false`). The SDK still talks to Presage to validate the API key.
+- **SDK telemetry.** Turned off in code (`enableTelemetry: false`). The SDK still talks to Presage to check the API key, authorize the requested metrics and download its vitals model when it starts.
 - **Stopping.** "Leave table" stops the camera at any time. Camera permission in Electron is granted only to the app's own local page, and only for video.
 - **No medical claims.** The numbers drive a game. They aren't medical measurements, and the game doesn't detect lies. It only reacts to changes from your own baseline, and the AI has to guess what those changes mean.
 
