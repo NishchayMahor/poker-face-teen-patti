@@ -13,6 +13,7 @@ const params = new URLSearchParams(location.search);
 const API_KEY = params.get('key') || '';
 const AUTOPLAY = Number(params.get('autoplay') || 0);
 const MODE = params.get('mode') === 'mock' ? 'mock' : 'live';
+const BASIC = params.get('metrics') === 'basic';
 const WINDOW_MS = 5000;
 
 const $ = (id) => document.getElementById(id);
@@ -42,13 +43,38 @@ $('btn-leave').addEventListener('click', async () => {
 });
 
 // ---------- signals ----------
+// Autoplay diagnostics: how many frames reached the SDK, logged every 5 s.
+const frames = { sent: 0, dropped: 0, at: 0 };
+function countFrame(sent) {
+  if (sent) frames.sent += 1; else frames.dropped += 1;
+  if (!AUTOPLAY) return;
+  const now = performance.now();
+  if (now - frames.at >= 5000) { frames.at = now; log('frames', JSON.stringify(frames)); }
+}
+
+// macOS gives a camera stream with no frames when the app that launched us
+// (Terminal, an editor) has no camera permission. Say so instead of waiting forever.
+function watchForFrames() {
+  setTimeout(() => {
+    if (frames.sent > 0) return;
+    const msg = 'The camera is not sending any picture. On a Mac, open System Settings > Privacy & Security > Camera and allow the app you started the game from (for example Terminal), then restart the game.';
+    $('cal-status').textContent = msg;
+    $('signal-status').textContent = msg;
+  }, 10000);
+}
+
+// Autoplay diagnostics: per-second count of which signals arrived, plus latest values.
 let lastSampleLog = 0;
+const seen = { packets: 0, pulse: 0, breathing: 0, blink: 0, expr: 0 };
+const latest = {};
 function onSample(s) {
   tells.push(s);
-  // In autoplay runs, log one sample a second so a live check can be read from the terminal.
-  if (AUTOPLAY && s.t - lastSampleLog >= 1000) {
+  if (!AUTOPLAY) return;
+  seen.packets += 1;
+  for (const k of ['pulse', 'breathing', 'blink', 'expr']) if (s[k] !== undefined) { seen[k] += 1; latest[k] = k === 'expr' ? faceLabel(s.expr) : s[k]; }
+  if (s.t - lastSampleLog >= 2000) {
     lastSampleLog = s.t;
-    log('sample', JSON.stringify({ pulse: s.pulse, breathing: s.breathing, blink: s.blink, face: faceLabel(s.expr) }));
+    log('signals', JSON.stringify({ seen, latest }));
   }
 }
 
@@ -63,6 +89,7 @@ function faceLabel(expr) {
 
 function onStatus(st) {
   if (st.kind === 'validation') {
+    if (AUTOPLAY) log('validation', st.name, st.hint || '');
     $('signal-status').textContent = st.ok ? 'Camera: face in view, light is fine.' : `Camera hint: ${st.hint || st.name}`;
     $('cal-status').textContent = st.ok ? 'Got you. Stay relaxed.' : `Camera hint: ${st.hint || st.name}`;
   } else if (st.kind === 'processing') {
@@ -76,7 +103,10 @@ async function begin(mode) {
     const { createLiveSource } = require('./signals/live');
     source = createLiveSource({
       apiKey: API_KEY,
+      basic: BASIC,
+      debug: params.get('sdkDebug') === '1',
       onSample,
+      onFrame: countFrame,
       onStatus,
       onStream: (stream) => { $('preview').srcObject = stream; $('preview').play().catch(() => {}); },
       onError: (e) => {
@@ -99,6 +129,7 @@ async function begin(mode) {
     return;
   }
   startReadouts();
+  if (mode === 'live') watchForFrames();
   await calibrate(mode === 'live' ? 20 : AUTOPLAY ? 6 : 8);
   show('screen-table');
   startGame();

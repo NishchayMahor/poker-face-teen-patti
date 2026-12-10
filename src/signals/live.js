@@ -4,7 +4,7 @@
 // runtime in the main process, and only decoded metrics come back here.
 
 const {
-  SmartSpectraSDK, ProcessingStatus, ValidationCode,
+  SmartSpectraSDK, ProcessingStatus, ValidationCode, SmartSpectraLogLevel,
   breathingMetrics, cardioMetrics, faceMetrics,
 } = require('@smartspectra/node-sdk/renderer');
 const { decodeMetrics } = require('@smartspectra/node-sdk/messages');
@@ -41,11 +41,13 @@ function sampleFrom(m, t) {
   return s;
 }
 
-function createLiveSource({ apiKey, onSample, onStatus, onStream, onError }) {
+function createLiveSource({ apiKey, onSample, onStatus, onStream, onError, onFrame, basic = false, debug = false }) {
   const sdk = new SmartSpectraSDK({
     apiKey,
-    requestedMetrics: [...breathingMetrics, ...cardioMetrics, ...faceMetrics],
+    // basic = pulse + breathing only (no extra face model to load).
+    requestedMetrics: basic ? [...breathingMetrics, ...cardioMetrics] : [...breathingMetrics, ...cardioMetrics, ...faceMetrics],
     enableTelemetry: false, // see Consent and Data Handling in README
+    ...(debug ? { logLevel: SmartSpectraLogLevel.kDebug } : {}),
     enableAccumulatedOutput: false,
   });
   sdk.on('streamAvailable', (stream) => onStream && onStream(stream));
@@ -62,6 +64,7 @@ function createLiveSource({ apiKey, onSample, onStatus, onStream, onError }) {
       console.error('[teen-patti] decode failed', e);
     }
   });
+  sdk.on('frameSentThrough', (sent) => onFrame && onFrame(sent));
   sdk.on('error', (code, message, retryable) => onError && onError({ code, message, retryable }));
   return {
     kind: 'live',

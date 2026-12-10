@@ -26,6 +26,8 @@ Then:
 npm start
 ```
 
+On a Mac, run it from Terminal (or iTerm). macOS asks the app that started the game for camera access, so allow it once. If the calibration screen says the camera is not sending any picture, check System Settings > Privacy & Security > Camera. Sit back far enough that your shoulders and upper chest are in view: pulse and breathing read best that way.
+
 No camera or key yet? `npm run mock` runs the same game on fake signals. Hold **N** to act nervous. Mock mode is labelled on screen.
 
 Tests (cards, tell reader, AI, game loop, SDK payload parsing):

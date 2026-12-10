@@ -50,9 +50,12 @@ function createWindow() {
     key: readApiKey(),
   };
   if (flag('autoplay')) query.autoplay = opt('hands') || '3';
+  if (flag('sdk-debug')) query.sdkDebug = '1'; // verbose SDK logs in the terminal
+  if (opt('metrics')) query.metrics = opt('metrics'); // 'basic' = pulse + breathing only
   win.loadFile(path.join(__dirname, 'index.html'), { query });
 
   // Dev/verification helpers: mirror renderer logs, save screenshots.
+  if (flag('autoplay')) console.log('[main] camera permission:', require('electron').systemPreferences.getMediaAccessStatus('camera'));
   if (flag('autoplay') || process.env.TP_LOG === '1') {
     win.webContents.on('console-message', (event) => {
       const msg = event.message ?? event;
