@@ -20,7 +20,7 @@ Everything you need to see is on screen. The right side shows "What they see": y
 
 ## Demo
 
-<!-- TODO: embed the demo video. Show: the consent screen, the 20 s calibration with real pulse numbers, a calm chaal that reads "nothing much", a nervous raise where the mirror turns pink and Bittu Mama calls it out, and a showdown with the notebook updating. -->
+<!-- TODO: embed the demo video. Show: the consent screen, the calibration (20 to 45 s, it waits for your first pulse reading) with real pulse numbers, a calm chaal that reads "nothing much", a nervous raise where the mirror turns pink and Bittu Mama calls it out, and a showdown with the notebook updating. -->
 
 {% embed VIDEO_URL %}
 

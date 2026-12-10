@@ -8,6 +8,7 @@ const { describeEvidence, notebookText } = require('./ai');
 const cards = require('./cards');
 const faces = require('./faces');
 const { createMockSource } = require('./signals/mock');
+const { runCalibration } = require('./calibrate');
 
 const params = new URLSearchParams(location.search);
 const API_KEY = params.get('key') || '';
@@ -130,23 +131,32 @@ async function begin(mode) {
   }
   startReadouts();
   if (mode === 'live') watchForFrames();
-  await calibrate(mode === 'live' ? 20 : AUTOPLAY ? 6 : 8);
+  await calibrate(mode === 'live' ? 20 : AUTOPLAY ? 6 : 8, { needPulse: mode === 'live', maxSeconds: 45 });
   show('screen-table');
   startGame();
 }
 
-async function calibrate(seconds) {
-  // Count down only while we are actually getting signal.
-  let left = seconds;
-  $('cal-count').textContent = left;
-  while (left > 0) {
-    await sleep(1000);
-    const fresh = tells.samples.length && performance.now() - tells.now() < 1500;
-    if (!fresh) { $('cal-status').textContent = 'Waiting for your face… check lighting and look at the camera.'; continue; }
-    left -= 1;
-    $('cal-count').textContent = left;
-    document.querySelector('.cal-ring').style.setProperty('--p', ((seconds - left) / seconds) * 100);
-  }
+// Live: at least 20 s, then wait for the first pulse reading (it often needs
+// ~30 s) for up to 45 s of signal time. Mock: a plain countdown.
+async function calibrate(seconds, { needPulse = false, maxSeconds = seconds } = {}) {
+  const ring = document.querySelector('.cal-ring');
+  const result = await runCalibration({
+    seconds, maxSeconds, needPulse, sleep,
+    isFresh: () => tells.samples.length > 0 && performance.now() - tells.now() < 1500,
+    hasPulse: () => tells.samples.some((x) => x.pulse != null),
+    onTick: ({ phase, left, progress }) => {
+      ring.style.setProperty('--p', progress * 100);
+      if (phase === 'noFace') { $('cal-status').textContent = 'Waiting for your face… check lighting and look at the camera.'; return; }
+      if (phase === 'waitPulse') {
+        $('cal-count').textContent = '♥';
+        $('cal-status').textContent = 'Almost there. Waiting for your pulse to show up. Sit back so your shoulders are in view.';
+        return;
+      }
+      $('cal-count').textContent = left;
+    },
+  });
+  if (AUTOPLAY) log('calibration', JSON.stringify(result));
+  if (!result.pulse) $('signal-status').textContent = 'No pulse yet. The table reads your face, blinks and breathing until it shows up.';
 }
 
 // ---------- live readouts (4 Hz) ----------
