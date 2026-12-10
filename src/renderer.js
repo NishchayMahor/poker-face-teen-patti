@@ -12,6 +12,7 @@ const { createMockSource } = require('./signals/mock');
 const params = new URLSearchParams(location.search);
 const API_KEY = params.get('key') || '';
 const AUTOPLAY = Number(params.get('autoplay') || 0);
+const MODE = params.get('mode') === 'mock' ? 'mock' : 'live';
 const WINDOW_MS = 5000;
 
 const $ = (id) => document.getElementById(id);
@@ -41,8 +42,14 @@ $('btn-leave').addEventListener('click', async () => {
 });
 
 // ---------- signals ----------
+let lastSampleLog = 0;
 function onSample(s) {
   tells.push(s);
+  // In autoplay runs, log one sample a second so a live check can be read from the terminal.
+  if (AUTOPLAY && s.t - lastSampleLog >= 1000) {
+    lastSampleLog = s.t;
+    log('sample', JSON.stringify({ pulse: s.pulse, breathing: s.breathing, blink: s.blink, face: faceLabel(s.expr) }));
+  }
 }
 
 // Show the strongest non-neutral expression when it is clearly there,
@@ -362,4 +369,4 @@ async function startGame() {
   }
 }
 
-if (AUTOPLAY) setTimeout(() => begin('mock'), 500);
+if (AUTOPLAY) setTimeout(() => begin(MODE === 'live' && API_KEY ? 'live' : 'mock'), 500);
