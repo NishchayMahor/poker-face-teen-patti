@@ -61,3 +61,20 @@ test('the table learns from showdowns', async () => {
   for (let i = 0; i < 12; i++) { if (!(await game.playHand())) break; }
   assert.ok(game.model.summary().samples > 0);
 });
+
+test('no AI raise wars: stake stays under the cap, no big raise-then-pack', async () => {
+  for (const seed of [1, 2, 5, 9, 13, 21]) {
+    const { game, events } = harness(seed, (opts) => (opts.includes('chaal') ? 'chaal' : 'pack'));
+    for (let i = 0; i < 12; i++) { if (!(await game.playHand())) break; }
+    let raised = {};
+    for (const { type, payload } of events) {
+      if (type === 'dealt') raised = {};
+      if (type !== 'move') continue;
+      assert.ok(payload.state.stake <= game.stakeCap);
+      if (payload.move === 'raise') raised[payload.who] = true;
+      if (payload.move === 'pack' && payload.who !== 'you' && raised[payload.who]) {
+        assert.ok(payload.state.stake <= game.boot * 8, `seed ${seed}: ${payload.who} packed at stake ${payload.state.stake} after raising`);
+      }
+    }
+  }
+});

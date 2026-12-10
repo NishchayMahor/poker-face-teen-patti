@@ -30,8 +30,36 @@ test('low-confidence reads are ignored', () => {
   assert.equal(d.thought, null);
 });
 
-test('broke AI packs', () => {
-  const d = decide(PERSONAS.dolly, base({ myStrength: 0.99, me: { chips: 5 }, humanRead: null }));
+test('short-stacked AI goes all-in with a monster, packs junk', () => {
+  const big = decide(PERSONAS.dolly, base({ myStrength: 0.99, me: { chips: 5 }, humanRead: null }));
+  assert.equal(big.move, 'chaal');
+  const junk = decide(PERSONAS.dolly, base({ myStrength: 0.1, me: { chips: 5 }, humanRead: null }));
+  assert.equal(junk.move, 'pack');
+});
+
+test('the other AI raising makes a hand look worse', () => {
+  const ctx = { myStrength: 0.7, humanAction: null, humanRead: null, activeCount: 2 };
+  const quiet = decide(PERSONAS.bittu, base({ ...ctx, aiRaises: 0 }));
+  const raised = decide(PERSONAS.bittu, base({ ...ctx, aiRaises: 3 }));
+  assert.ok(raised.winP < quiet.winP);
+});
+
+test('re-raising needs a stronger hand as the stake climbs', () => {
+  const ctx = { myStrength: 0.7, humanRead: null, humanAction: 'chaal', boot: 10, canRaise: true };
+  assert.equal(decide(PERSONAS.bittu, base({ ...ctx, stake: 20, pot: 60 })).move, 'raise');
+  assert.notEqual(decide(PERSONAS.bittu, base({ ...ctx, stake: 80, pot: 400 })).move, 'raise');
+});
+
+test('an AI that has put a lot in keeps calling instead of packing', () => {
+  const ctx = { myStrength: 0.55, humanRead: null, humanAction: 'raise', stake: 80, pot: 600 };
+  const fresh = decide(PERSONAS.bittu, base({ ...ctx, me: { chips: 1000, invested: 10 } }));
+  const deep = decide(PERSONAS.bittu, base({ ...ctx, me: { chips: 500, invested: 400 } }));
+  assert.equal(fresh.move, 'pack');
+  assert.equal(deep.move, 'chaal');
+});
+
+test('no bluff raises once the stake is past double the boot', () => {
+  const d = decide(PERSONAS.dolly, base({ myStrength: 0.05, humanRead: null, stake: 80, pot: 400, boot: 10, canRaise: true, rand: () => 0 }));
   assert.equal(d.move, 'pack');
 });
 

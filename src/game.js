@@ -1,20 +1,21 @@
 'use strict';
 // Teen Patti table loop: you vs. Bittu Mama vs. Dolly Aunty.
 // Simplified house rules: everyone plays "seen", boot of 10, chaal pays the
-// current stake, raise doubles it, show only when two players are left,
-// automatic showdown after maxRounds orbits.
+// current stake, raise doubles it up to a stake limit (boot x 16), show only
+// when two players are left, automatic showdown after maxRounds orbits.
 
 const cards = require('./cards');
 const { PERSONAS, TellModel, decide, pick } = require('./ai');
 
 class Game {
   // io: { emit(type, payload), humanTurn(options) -> Promise<move>, waitPeek() -> Promise, wait(ms) -> Promise }
-  constructor({ tells, io, rand = Math.random, boot = 10, startChips = 1000, maxRounds = 4, windowMs }) {
+  constructor({ tells, io, rand = Math.random, boot = 10, startChips = 1000, maxRounds = 4, stakeCap, windowMs }) {
     this.tells = tells;
     this.io = io;
     this.rand = rand;
     this.boot = boot;
     this.maxRounds = maxRounds;
+    this.stakeCap = stakeCap ?? boot * 16;
     this.windowMs = windowMs ?? tells.windowMs;
     this.model = new TellModel();
     this.players = [
@@ -49,6 +50,7 @@ class Game {
   pay(p, amount) {
     const paid = Math.min(amount, p.chips);
     p.chips -= paid;
+    p.invested = (p.invested || 0) + paid;
     this.pot += paid;
     return paid;
   }
@@ -65,6 +67,8 @@ class Game {
     const deck = cards.shuffle(cards.newDeck(), this.rand);
     for (const p of this.players) {
       p.lastMove = null;
+      p.invested = 0;
+      p.raises = 0;
       p.active = p.chips >= this.boot;
       if (!p.active) { p.hand = null; continue; }
       p.hand = [deck.pop(), deck.pop(), deck.pop()];
@@ -105,7 +109,7 @@ class Game {
   options(p) {
     const opts = ['pack'];
     if (p.chips >= this.stake) opts.push('chaal');
-    if (p.chips >= this.stake * 2 && this.round < this.maxRounds) opts.push('raise');
+    if (p.chips >= this.stake * 2 && this.stake * 2 <= this.stakeCap && this.round < this.maxRounds) opts.push('raise');
     if (this.active().length === 2 && p.chips >= this.stake) opts.push('show');
     if (opts.length === 1 && p.chips > 0) opts.push('chaal'); // all-in chaal
     return opts;
@@ -120,7 +124,7 @@ class Game {
       this.emit('move', { who: p.id, move });
       return null;
     }
-    if (move === 'raise') this.stake *= 2;
+    if (move === 'raise') { this.stake *= 2; p.raises += 1; }
     this.pay(p, this.stake);
     const id = this.tells.markEvent(move);
     this.emit('move', { who: p.id, move, amount: this.stake });
@@ -139,6 +143,7 @@ class Game {
   async aiTurn(p) {
     await this.io.wait(700 + this.rand() * 600);
     const humanIn = this.players[0].active;
+    const opts = this.options(p);
     const d = decide(p.persona, {
       me: p,
       myStrength: cards.strength(p.hand),
@@ -150,11 +155,16 @@ class Game {
       humanAction: humanIn ? this.humanAction : null,
       model: this.model,
       canShow: this.active().length === 2,
+      canRaise: opts.includes('raise'),
+      boot: this.boot,
+      // Raises by the other AIs still in the hand. The human's raises are
+      // already in humanAction and the tell read.
+      aiRaises: this.active().filter((x) => x !== p && !x.human).reduce((a, x) => a + x.raises, 0),
       rand: this.rand,
     });
     let move = d.move;
-    if (move === 'show' && !this.options(p).includes('show')) move = 'chaal';
-    if (move === 'raise' && !this.options(p).includes('raise')) move = 'chaal';
+    if (move === 'show' && !opts.includes('show')) move = 'chaal';
+    if (move === 'raise' && !opts.includes('raise')) move = 'chaal';
     if (move === 'chaal' && p.chips <= 0) move = 'pack';
     p.lastMove = move;
     if (d.thought) this.emit('thought', { who: p.id, thought: d.thought });
@@ -163,7 +173,7 @@ class Game {
       this.emit('move', { who: p.id, move, line: d.line });
       return null;
     }
-    if (move === 'raise') this.stake *= 2;
+    if (move === 'raise') { this.stake *= 2; p.raises += 1; }
     this.pay(p, this.stake);
     this.emit('move', { who: p.id, move, line: d.line, amount: this.stake });
     if (move === 'show') {

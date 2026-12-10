@@ -38,7 +38,7 @@ npm test
 
 - Everyone antes a ₹10 boot (play chips, no real money).
 - Click **Look at your cards**. That moment is the first thing they read.
-- On your turn: **Pack** (fold), **Chaal** (pay the current stake), **Raise** (double it), or **Show** when only two players are left.
+- On your turn: **Pack** (fold), **Chaal** (pay the current stake), **Raise** (double it, up to a ₹160 stake), or **Show** when only two players are left.
 - After every chaal or raise, the table studies you for 5 seconds. The mirror on the right turns pink and counts down. Try to stay boring.
 - At a showdown your cards are revealed, and the table writes down what your tells meant. The notebook on the right shows what they have learned about you.
 
@@ -54,7 +54,7 @@ camera -> SmartSpectra SDK (renderer captures, main process runs the on-device r
 
 - `src/signals/live.js` wires `@smartspectra/node-sdk/renderer` with `breathingMetrics`, `cardioMetrics` and `faceMetrics`, decodes each `metrics` event with `decodeMetrics`, and flattens it into one sample. Telemetry is off (`enableTelemetry: false`).
 - `src/tells.js` keeps a median baseline from the last 45 seconds, skipping earlier event windows so one nervous raise does not become your new normal. A tell is the rise in the 5 seconds after a game moment: peak pulse over baseline (8 bpm counts as full), extra blinks, faster breathing, and how far your face moves away from neutral. Signals that are missing are left out and the rest are re-weighted. Each read carries a confidence based on how much data it had.
-- `src/ai.js` gives each player a personality (how tight they play, how often they bluff, how much they trust a read). The table starts with a hunch that a jumpy raise is a bluff and updates two Beta counters from every showdown: "how often is this player strong when they look jumpy" and "when they look calm". You can exploit that by faking excitement on a strong hand.
+- `src/ai.js` gives each player a personality (how tight they play, how often they bluff, how much they trust a read). They also weigh the other AI's raises, use pot odds, stick with hands they have put a lot into, and only bluff while it is cheap. The table starts with a hunch that a jumpy raise is a bluff and updates two Beta counters from every showdown: "how often is this player strong when they look jumpy" and "when they look calm". You can exploit that by faking excitement on a strong hand.
 - `main.js` grants camera access only to the app's own local page, video only.
 
 ## Consent and data handling

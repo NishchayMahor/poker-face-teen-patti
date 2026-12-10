@@ -84,7 +84,8 @@ class TellModel {
 }
 
 // Decide an AI move.
-// ctx: { me, myStrength, stake, pot, activeCount, round, humanRead, humanAction, model, canShow, rand }
+// ctx: { me, myStrength, stake, pot, activeCount, round, humanRead, humanAction, model,
+//        canShow, canRaise, boot, aiRaises, rand }
 // humanRead: null or { score, confidence, parts, deltas } from TellReader for the human's last action.
 function decide(persona, ctx) {
   const rand = ctx.rand || Math.random;
@@ -110,17 +111,33 @@ function decide(persona, ctx) {
     };
   }
 
-  // Rough win chance vs. the human, discounted for extra opponents.
-  let winP = sigmoid((myStrength - humanBelief) * 7);
+  // The other AI's raises are evidence too: each one says "I have something".
+  const aiThreat = ctx.aiRaises ? Math.min(0.85, 0.6 + 0.08 * ctx.aiRaises) : 0;
+  const oppBelief = Math.max(humanBelief, aiThreat);
+
+  // Rough win chance vs. the strongest-looking opponent, discounted for extras.
+  let winP = sigmoid((myStrength - oppBelief) * 7);
   if (ctx.activeCount > 2) winP *= 0.85;
 
-  const costShare = stake / Math.max(1, ctx.pot + stake);
+  // Calling: weigh the price against the pot (pot odds), and stick with a hand
+  // you've already put a lot into instead of folding a big investment.
+  const boot = ctx.boot || 10;
+  const potOdds = stake / Math.max(1, ctx.pot + stake);
+  const invested = me.invested || 0;
+  const committed = invested / Math.max(1, invested + me.chips);
+  const callBar = persona.tightness * 0.6 + potOdds * 0.3 - committed * 0.3;
+  // Every doubling already in the pot makes a re-raise need a stronger hand.
+  const doublings = Math.log2(Math.max(1, stake / boot));
+  const raiseBar = 0.72 - (1 - persona.tightness) * 0.1 + doublings * 0.05;
+  const canRaise = ctx.canRaise ?? (me.chips >= stake * 2 && ctx.round < 4);
+
   let move;
-  if (me.chips < stake) move = 'pack';
+  if (me.chips < stake) move = winP > callBar ? 'chaal' : 'pack'; // all-in or out
   else if (ctx.canShow && ctx.round >= 2 && winP > 0.5) move = 'show';
-  else if (winP > 0.72 - (1 - persona.tightness) * 0.1 && me.chips >= stake * 2 && ctx.round < 4) move = 'raise';
-  else if (winP > persona.tightness * 0.6 + costShare * 0.3) move = 'chaal';
-  else if (rand() < persona.bluffRate && me.chips >= stake * 2) move = 'raise';
+  else if (canRaise && winP > raiseBar) move = 'raise';
+  else if (winP > callBar) move = 'chaal';
+  // Bluff only while it's cheap, so a failed bluff doesn't end in a big fold.
+  else if (canRaise && stake <= boot * 2 && rand() < persona.bluffRate) move = 'raise';
   else move = 'pack';
 
   return { move, line: pick(persona.lines[move], rand), thought, winP, humanBelief };
