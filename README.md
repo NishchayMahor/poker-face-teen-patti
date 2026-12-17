@@ -9,8 +9,8 @@ Built for the [Presage SmartSpectra SDK Challenge: Round Two](https://dev.to/cha
 Needs macOS on Apple Silicon, Windows x64 or Linux (glibc 2.35+), Node 20+, and a webcam.
 
 ```bash
-git clone <this repo>
-cd devto-challenge-teen-patti
+git clone https://github.com/NishchayMahor/poker-face-teen-patti.git
+cd poker-face-teen-patti
 npm install
 ```
 
